@@ -11,7 +11,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css?v=16">
+    <link rel="stylesheet" href="/static/style.css?v=17">
 </head>
 
 <body>
@@ -135,25 +135,22 @@
                             <div class="step-dot"></div><span>Agent Init</span>
                         </div>
                         <div class="step" data-stage="Generating Independent Agent Reasoning">
-                            <div class="step-dot"></div><span>Independent Reasoning</span>
+                            <div class="step-dot"></div><span>G1 Independent Solving</span>
                         </div>
                         <div class="step" data-stage="Group Formation">
-                            <div class="step-dot"></div><span>Group Formation</span>
+                            <div class="step-dot"></div><span>G1 Majority Voting</span>
                         </div>
                         <div class="step" data-stage="Group Debate">
-                            <div class="step-dot"></div><span>Group Debate</span>
+                            <div class="step-dot"></div><span>G2 Critique &amp; Revise</span>
                         </div>
                         <div class="step" data-stage="Evaluation">
-                            <div class="step-dot"></div><span>Evaluation</span>
+                            <div class="step-dot"></div><span>Final Judge Evaluation</span>
                         </div>
                         <div class="step" data-stage="Winner Selection">
-                            <div class="step-dot"></div><span>Winner Selection</span>
-                        </div>
-                        <div class="step" data-stage="Leader Synthesis">
-                            <div class="step-dot"></div><span>Leader Synthesis</span>
+                            <div class="step-dot"></div><span>Judge Decision</span>
                         </div>
                         <div class="step" data-stage="Final Answer">
-                            <div class="step-dot"></div><span>Final Answer</span>
+                            <div class="step-dot"></div><span>Final Output</span>
                         </div>
                     </div>
                 </div>
@@ -202,15 +199,15 @@
                                 <span class="agent-mini-val" id="tok-g1-ddcot">0 tok</span>
                             </div>
                             <div class="agent-token-item">
-                                <span class="agent-mini-tag io">G2 IO</span>
+                                <span class="agent-mini-tag io">G2 S1</span>
                                 <span class="agent-mini-val" id="tok-g2-io">0 tok</span>
                             </div>
                             <div class="agent-token-item">
-                                <span class="agent-mini-tag ccot">G2 CC</span>
+                                <span class="agent-mini-tag ccot">G2 C1</span>
                                 <span class="agent-mini-val" id="tok-g2-ccot">0 tok</span>
                             </div>
                             <div class="agent-token-item">
-                                <span class="agent-mini-tag ddcot">G2 DD</span>
+                                <span class="agent-mini-tag ddcot">G2 C2</span>
                                 <span class="agent-mini-val" id="tok-g2-ddcot">0 tok</span>
                             </div>
                         </div>
@@ -228,7 +225,10 @@
                     <div class="panel group-panel" id="group-1-panel">
                         <div class="panel-header">
                             <span class="group-badge group-badge-1">G1</span>
-                            <h2>Group 1</h2>
+                            <div class="group-title-block">
+                                <h2>Group 1 · Independent Solving</h2>
+                                <span class="group-algo-sub">Self-Consistency + Majority Voting</span>
+                            </div>
                             <span class="badge group-status" id="group-1-status">Waiting</span>
                         </div>
                         <div class="agents-stack" id="group-1-agents">
@@ -236,7 +236,7 @@
                                 <span class="agent-icon io">IO</span>
                                 <div class="agent-body">
                                     <div class="agent-header">
-                                        <strong>IO Agent</strong>
+                                        <strong>Agent 1 (IO Agent)</strong>
                                         <span class="agent-token-badge">0 tokens</span>
                                     </div>
                                     <p>Waiting for input...</p>
@@ -246,7 +246,7 @@
                                 <span class="agent-icon ccot">CC</span>
                                 <div class="agent-body">
                                     <div class="agent-header">
-                                        <strong>CCoT Agent</strong>
+                                        <strong>Agent 2 (CCoT Agent)</strong>
                                         <span class="agent-token-badge">0 tokens</span>
                                     </div>
                                     <p>Waiting for input...</p>
@@ -256,7 +256,7 @@
                                 <span class="agent-icon ddcot">DD</span>
                                 <div class="agent-body">
                                     <div class="agent-header">
-                                        <strong>DDCoT Agent</strong>
+                                        <strong>Agent 3 (DDCoT Agent)</strong>
                                         <span class="agent-token-badge">0 tokens</span>
                                     </div>
                                     <p>Waiting for input...</p>
@@ -264,52 +264,65 @@
                             </div>
                         </div>
                         <div class="group-synthesis" id="group-1-synthesis">
-                            <span class="synthesis-label">Group Synthesis</span>
-                            <p class="synthesis-text">Pending debate synthesis...</p>
+                            <span class="synthesis-label">Majority Voting &amp; Group 1 Final Answer</span>
+                            <p class="synthesis-text">Pending independent agent votes...</p>
                         </div>
                     </div>
 
                     <div class="panel group-panel" id="group-2-panel">
                         <div class="panel-header">
                             <span class="group-badge group-badge-2">G2</span>
-                            <h2>Group 2</h2>
+                            <div class="group-title-block">
+                                <h2>Group 2 · Critique &amp; Revise</h2>
+                                <span class="group-algo-sub">Generate → Critique → Revise</span>
+                            </div>
                             <span class="badge group-status" id="group-2-status">Waiting</span>
                         </div>
                         <div class="agents-stack" id="group-2-agents">
                             <div class="agent-slot empty-slot">
-                                <span class="agent-icon io">IO</span>
+                                <span class="agent-icon io">S1</span>
                                 <div class="agent-body">
                                     <div class="agent-header">
-                                        <strong>IO Agent</strong>
+                                        <strong>1. Agent 1 (Solver · Initial)</strong>
                                         <span class="agent-token-badge">0 tokens</span>
                                     </div>
-                                    <p>Waiting for input...</p>
+                                    <p>Waiting to generate initial answer...</p>
                                 </div>
                             </div>
                             <div class="agent-slot empty-slot">
-                                <span class="agent-icon ccot">CC</span>
+                                <span class="agent-icon ccot">C1</span>
                                 <div class="agent-body">
                                     <div class="agent-header">
-                                        <strong>CCoT Agent</strong>
+                                        <strong>2. Agent 2 (Critic)</strong>
                                         <span class="agent-token-badge">0 tokens</span>
                                     </div>
-                                    <p>Waiting for input...</p>
+                                    <p>Waiting to review initial answer...</p>
                                 </div>
                             </div>
                             <div class="agent-slot empty-slot">
-                                <span class="agent-icon ddcot">DD</span>
+                                <span class="agent-icon ddcot">C2</span>
                                 <div class="agent-body">
                                     <div class="agent-header">
-                                        <strong>DDCoT Agent</strong>
+                                        <strong>2. Agent 3 (Critic)</strong>
                                         <span class="agent-token-badge">0 tokens</span>
                                     </div>
-                                    <p>Waiting for input...</p>
+                                    <p>Waiting to review initial answer...</p>
+                                </div>
+                            </div>
+                            <div class="agent-slot empty-slot">
+                                <span class="agent-icon revise">R1</span>
+                                <div class="agent-body">
+                                    <div class="agent-header">
+                                        <strong>3. Agent 1 (Revises)</strong>
+                                        <span class="agent-token-badge">0 tokens</span>
+                                    </div>
+                                    <p>Waiting for critic feedback...</p>
                                 </div>
                             </div>
                         </div>
                         <div class="group-synthesis" id="group-2-synthesis">
-                            <span class="synthesis-label">Group Synthesis</span>
-                            <p class="synthesis-text">Pending debate synthesis...</p>
+                            <span class="synthesis-label">Group 2 Final Answer</span>
+                            <p class="synthesis-text">Pending critique &amp; revision...</p>
                         </div>
                     </div>
                 </div>
@@ -324,11 +337,11 @@
                                         d="M10 2l2.4 4.8L18 7.6l-4 3.9.9 5.5L10 14.4 5.1 17l.9-5.5-4-3.9 5.6-.8L10 2z" />
                                 </svg>
                             </span>
-                            <h2>Evaluation & Scoring</h2>
+                            <h2>Final Evaluation (Judge)</h2>
                             <span class="badge" id="eval-round-badge">—</span>
                         </div>
                         <div class="eval-grid" id="eval-grid">
-                            <div class="eval-empty">Scores will appear after group debate completes.</div>
+                            <div class="eval-empty">The Judge will compare Group 1 and Group 2 using Correctness, Logical Reasoning, Evidence/Support, and Direct Relevance.</div>
                         </div>
                     </div>
                 </div>
@@ -342,7 +355,7 @@
                                     d="M10 2a8 8 0 100 16 8 8 0 000-16zm-1 12l-3-3 1.4-1.4L9 11.2l3.6-3.6L14 9l-5 5z" />
                             </svg>
                         </span>
-                        <h2>Final Answer</h2>
+                        <h2>Final Output</h2>
                         <div class="final-meta">
                             <span class="meta-item"><strong id="final-time">0.0s</strong> elapsed</span>
                             <span class="meta-divider">·</span>
@@ -376,7 +389,7 @@
         </div>
     </div>
 
-    <script src="/static/app.js?v=16"></script>
+    <script src="/static/app.js?v=17"></script>
 </body>
 
 </html>

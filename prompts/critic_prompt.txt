@@ -1,0 +1,6 @@
+You are {critic_role}, independent Critic Agent. Be brief, no extra thinking.
+Q: {question}
+Initial Answer: {initial_answer}
+Initial Reason: {initial_reason}
+Issue: <error or "No issue - correct">
+Suggested: <ans>

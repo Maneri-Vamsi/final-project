@@ -10,7 +10,6 @@ const stageOrder = [
     "Group Debate",
     "Evaluation",
     "Winner Selection",
-    "Leader Synthesis",
     "Final Answer",
 ];
 
@@ -69,6 +68,8 @@ const state = {
     // Track per-group, per-agent state for the LATEST round
     groupAgents: { 1: {}, 2: {} },
     groupSynthesis: { 1: "", 2: "" },
+    groupSummaryMeta: { 1: null, 2: null },
+    judgeMeta: null,
 
     // Individual token tracking per agent across rounds
     agentTokens: {
@@ -186,10 +187,89 @@ function setStage(stage) {
 function renderGroupAgents(groupIndex) {
     const container = groupIndex === 1 ? el.group1Agents : el.group2Agents;
     const agents = state.groupAgents[groupIndex] || {};
+
+    if (groupIndex === 2) {
+        const g2Defs = [
+            {
+                key: "initial",
+                tokKey: "2_IO_Agent",
+                icon: "io",
+                label: "S1",
+                name: "1. Agent 1 (Solver · Initial)",
+                idleText: "Waiting to generate initial answer...",
+                runText: "Generating initial answer...",
+            },
+            {
+                key: "critic_1",
+                tokKey: "2_CCoT_Agent",
+                icon: "ccot",
+                label: "C1",
+                name: "2. Agent 2 (Critic)",
+                idleText: "Waiting to review initial answer...",
+                runText: "Critiquing initial answer...",
+            },
+            {
+                key: "critic_2",
+                tokKey: "2_DDCoT_Agent",
+                icon: "ddcot",
+                label: "C2",
+                name: "2. Agent 3 (Critic)",
+                idleText: "Waiting to review initial answer...",
+                runText: "Critiquing initial answer...",
+            },
+            {
+                key: "revise",
+                tokKey: "2_IO_Agent",
+                icon: "revise",
+                label: "R1",
+                name: "3. Agent 1 (Revises)",
+                idleText: "Waiting for critic feedback...",
+                runText: "Revising answer from feedback...",
+            },
+        ];
+
+        container.innerHTML = g2Defs.map((def) => {
+            const data = agents[def.key];
+            const statusCls = data
+                ? data.status === "running" ? "running" : "completed"
+                : "empty-slot";
+            const content = data
+                ? data.status === "running"
+                    ? def.runText
+                    : truncate(data.answer, 160)
+                : def.idleText;
+
+            const stepToks = data?.stepTokens || 0;
+            const totalToks = stepToks || (state.agentTokens[def.tokKey]?.total_tokens || 0);
+            let badgeHtml = "";
+            if (data?.status === "running") {
+                badgeHtml = `<span class="agent-token-badge running-pulse"><span class="pulse-dot"></span>Active</span>`;
+            } else if (data?.status === "completed" && totalToks > 0) {
+                badgeHtml = `<span class="agent-token-badge has-tokens">${totalToks.toLocaleString()} tok</span>`;
+            } else {
+                badgeHtml = `<span class="agent-token-badge">0 tokens</span>`;
+            }
+
+            return `
+                <div class="agent-slot ${statusCls}">
+                    <span class="agent-icon ${def.icon}">${def.label}</span>
+                    <div class="agent-body">
+                        <div class="agent-header">
+                            <strong>${def.name}</strong>
+                            ${badgeHtml}
+                        </div>
+                        <p>${escapeHtml(content)}</p>
+                    </div>
+                </div>
+            `;
+        }).join("");
+        return;
+    }
+
     const agentDefs = [
-        { key: "IO_Agent", icon: "io", label: "IO", name: "IO Agent" },
-        { key: "CCoT_Agent", icon: "ccot", label: "CC", name: "CCoT Agent" },
-        { key: "DDCoT_Agent", icon: "ddcot", label: "DD", name: "DDCoT Agent" },
+        { key: "IO_Agent", icon: "io", label: "IO", name: "Agent 1 (IO Agent)" },
+        { key: "CCoT_Agent", icon: "ccot", label: "CC", name: "Agent 2 (CCoT Agent)" },
+        { key: "DDCoT_Agent", icon: "ddcot", label: "DD", name: "Agent 3 (DDCoT Agent)" },
     ];
 
     container.innerHTML = agentDefs.map((def) => {
@@ -199,7 +279,7 @@ function renderGroupAgents(groupIndex) {
             : "empty-slot";
         const content = data
             ? data.status === "running"
-                ? "Generating response..."
+                ? "Solving independently..."
                 : truncate(data.answer, 140)
             : "Waiting for input...";
 
@@ -236,17 +316,43 @@ function renderGroupAgents(groupIndex) {
 function renderGroupSynthesis(groupIndex) {
     const container = groupIndex === 1 ? el.group1Synthesis : el.group2Synthesis;
     const text = state.groupSynthesis[groupIndex];
+    const meta = state.groupSummaryMeta[groupIndex];
+
+    if (groupIndex === 1 && meta) {
+        const votesHtml = Array.isArray(meta.vote_counts) && meta.vote_counts.length
+            ? `<div class="vote-chips">${meta.vote_counts.map((v) =>
+                `<span class="vote-chip ${v.is_winner ? "vote-winner" : ""}">${escapeHtml(v.answer)}: ${v.votes} vote${v.votes === 1 ? "" : "s"}</span>`
+            ).join("")}</div>`
+            : "";
+        container.className = "group-synthesis has-content";
+        container.innerHTML = `
+            <span class="synthesis-label">Majority Voting &amp; Group 1 Final Answer</span>
+            ${votesHtml}
+            <p class="synthesis-text"><strong>Answer:</strong> ${escapeHtml(meta.final_answer || "—")} · <strong>Confidence:</strong> ${escapeHtml(meta.confidence || "—")}</p>
+        `;
+        return;
+    }
+
+    if (groupIndex === 2 && meta) {
+        container.className = "group-synthesis has-content";
+        container.innerHTML = `
+            <span class="synthesis-label">Group 2 Final Answer</span>
+            <p class="synthesis-text"><strong>Answer:</strong> ${escapeHtml(meta.final_answer || "—")} · <strong>Confidence:</strong> ${escapeHtml(meta.confidence || "—")}</p>
+        `;
+        return;
+    }
+
     if (text) {
         container.className = "group-synthesis has-content";
         container.innerHTML = `
-            <span class="synthesis-label">Group Synthesis</span>
+            <span class="synthesis-label">${groupIndex === 1 ? "Majority Voting & Group 1 Final Answer" : "Group 2 Final Answer"}</span>
             <p class="synthesis-text">${escapeHtml(truncate(text, 200))}</p>
         `;
     } else {
         container.className = "group-synthesis";
         container.innerHTML = `
-            <span class="synthesis-label">Group Synthesis</span>
-            <p class="synthesis-text">Pending debate synthesis...</p>
+            <span class="synthesis-label">${groupIndex === 1 ? "Majority Voting & Group 1 Final Answer" : "Group 2 Final Answer"}</span>
+            <p class="synthesis-text">${groupIndex === 1 ? "Pending independent agent votes..." : "Pending critique & revision..."}</p>
         `;
     }
 }
@@ -258,25 +364,48 @@ function setGroupStatus(groupIndex, text) {
 
 /* ── Evaluation Rendering ── */
 function renderEvaluations(roundNumber, evaluations, winnerIndex) {
-    el.evalRoundBadge.textContent = `R${roundNumber}`;
-    el.evalGrid.innerHTML = evaluations.map((ev) => {
-        const isWinner = ev.Group_Index === winnerIndex;
+    el.evalRoundBadge.textContent = state.judgeMeta?.selected_group === "both" ? "Consensus" : `G${winnerIndex}`;
+    const judge = state.judgeMeta;
+
+    const cardsHtml = evaluations.map((ev) => {
+        const isBoth = judge?.selected_group === "both";
+        const isWinner = isBoth || ev.Group_Index === winnerIndex;
+        const groupAns = ev.Group_Index === 1 ? judge?.group1_answer : judge?.group2_answer;
         return `
             <div class="eval-card ${isWinner ? "winner-card" : ""}">
                 <div class="eval-card-header">
-                    <strong>Group ${ev.Group_Index}</strong>
-                    ${isWinner ? '<span class="winner-badge">★ Winner</span>' : ""}
+                    <strong>Group ${ev.Group_Index}${groupAns ? ` · ${escapeHtml(truncate(groupAns, 40))}` : ""}</strong>
+                    ${isBoth ? '<span class="winner-badge">✓ Consensus</span>' : (isWinner ? '<span class="winner-badge">★ Winner</span>' : "")}
                 </div>
                 <div class="scores-row">
-                    <span class="score-chip">EG <span class="score-val">${ev.Evidence_Grounding ?? "-"}</span></span>
-                    <span class="score-chip">LC <span class="score-val">${ev.Logical_Coherence ?? "-"}</span></span>
-                    <span class="score-chip">HD <span class="score-val">${ev.Hallucination_Detection ?? "-"}</span></span>
-                    <span class="score-chip">DT <span class="score-val">${ev.Depth_of_Thought ?? "-"}</span></span>
+                    <span class="score-chip">CR <span class="score-val">${ev.Correctness ?? ev.Hallucination_Detection ?? "-"}</span></span>
+                    <span class="score-chip">LR <span class="score-val">${ev.Logical_Reasoning ?? ev.Logical_Coherence ?? "-"}</span></span>
+                    <span class="score-chip">EV <span class="score-val">${ev.Evidence_Support ?? ev.Evidence_Grounding ?? "-"}</span></span>
+                    <span class="score-chip">DR <span class="score-val">${ev.Direct_Relevance ?? ev.Depth_of_Thought ?? "-"}</span></span>
                     <span class="score-chip score-total">Total <span class="score-val">${ev.Total_Score ?? "-"}</span></span>
                 </div>
             </div>
         `;
     }).join("");
+
+    const judgeHtml = judge
+        ? `
+            <div class="judge-decision-card">
+                <div class="judge-decision-header">
+                    <strong>Judge Decision · Final Answer: ${escapeHtml(judge.final_answer || "—")}</strong>
+                </div>
+                <div class="judge-criteria-row">
+                    <span class="crit-chip">✓ Correctness</span>
+                    <span class="crit-chip">✓ Logical reasoning</span>
+                    <span class="crit-chip">✓ Evidence/support</span>
+                    <span class="crit-chip">✓ Directly answers</span>
+                </div>
+                <p class="judge-decision-reason"><strong>Reason:</strong> ${escapeHtml(judge.reason || "Compared both groups across all criteria.")}</p>
+            </div>
+        `
+        : "";
+
+    el.evalGrid.innerHTML = cardsHtml + judgeHtml;
 }
 
 /* ── Group winner highlight ── */
@@ -304,6 +433,8 @@ function resetState(clearQuestion = false) {
     state.rounds = new Map();
     state.groupAgents = { 1: {}, 2: {} };
     state.groupSynthesis = { 1: "", 2: "" };
+    state.groupSummaryMeta = { 1: null, 2: null };
+    state.judgeMeta = null;
     state.agentTokens = {
         "1_IO_Agent": { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
         "1_CCoT_Agent": { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
@@ -394,52 +525,81 @@ function handleEvent(event) {
 
         case "round_started":
             setStage("Generating Independent Agent Reasoning");
-            // Clear agent answer state for new round while preserving token usage
             state.groupAgents = { 1: {}, 2: {} };
             state.groupSynthesis = { 1: "", 2: "" };
+            state.groupSummaryMeta = { 1: null, 2: null };
+            state.judgeMeta = null;
             [1, 2].forEach((g) => {
                 renderGroupAgents(g);
                 renderGroupSynthesis(g);
-                setGroupStatus(g, `R${event.round_number}`);
+                setGroupStatus(g, g === 1 ? "Solving" : "Initial");
             });
             el.group1Panel.classList.remove("winner", "loser");
             el.group2Panel.classList.remove("winner", "loser");
-            log(`Round ${event.round_number} started`, "log-stage");
+            log("Two-group simulation started", "log-stage");
             break;
 
-        case "agent_started":
+        case "agent_started": {
             state.groupAgents[event.group_index] = state.groupAgents[event.group_index] || {};
-            state.groupAgents[event.group_index][event.agent_name] = { status: "running", answer: "" };
+            const slotKey = event.group_index === 2 ? (event.step || "initial") : event.agent_name;
+            state.groupAgents[event.group_index][slotKey] = { status: "running", answer: "" };
             if (event.agent_token_usage) {
                 state.agentTokens[`${event.group_index}_${event.agent_name}`] = event.agent_token_usage;
                 updateAgentBreakdown();
             }
             renderGroupAgents(event.group_index);
-            setGroupStatus(event.group_index, "Reasoning");
-            log(`G${event.group_index} ${event.agent_name} started`, "log-agent");
+            if (event.group_index === 2) {
+                const statusMap = {
+                    initial: "Initial Answer",
+                    critic_1: "Critiquing",
+                    critic_2: "Critiquing",
+                    revise: "Revising",
+                };
+                setGroupStatus(2, statusMap[slotKey] || "Running");
+                if (slotKey === "critic_1" || slotKey === "critic_2") setStage("Group Debate");
+            } else {
+                setGroupStatus(1, "Solving");
+            }
+            log(`G${event.group_index} ${event.step || event.agent_name} started`, "log-agent");
             break;
+        }
 
-        case "agent_completed":
+        case "agent_completed": {
             state.groupAgents[event.group_index] = state.groupAgents[event.group_index] || {};
-            state.groupAgents[event.group_index][event.agent_name] = { status: "completed", answer: event.answer };
+            const slotKey = event.group_index === 2 ? (event.step || "initial") : event.agent_name;
+            const callToks = event.agent_last_token_usage?.total_tokens || 0;
+            state.groupAgents[event.group_index][slotKey] = {
+                status: "completed",
+                answer: event.answer,
+                stepTokens: callToks,
+            };
             state.completedAgents++;
             if (event.agent_token_usage) {
                 state.agentTokens[`${event.group_index}_${event.agent_name}`] = event.agent_token_usage;
                 updateAgentBreakdown();
             }
             renderGroupAgents(event.group_index);
-            const callToks = event.agent_last_token_usage?.total_tokens || event.agent_token_usage?.total_tokens;
-            const tokInfo = callToks !== undefined ? ` (${callToks.toLocaleString()} tokens)` : "";
-            log(`G${event.group_index} ${event.agent_name} completed${tokInfo}`, "log-success");
+            const tokInfo = callToks > 0 ? ` (${callToks.toLocaleString()} tokens)` : "";
+            log(`G${event.group_index} ${event.step || event.agent_name} completed${tokInfo}`, "log-success");
             break;
+        }
 
         case "leader_context_applied":
             log(`Leader context applied to Group ${event.group_index}`, "log-info");
             break;
 
         case "group_round_completed":
-            setStage("Group Debate");
+            if (event.group_index === 1) {
+                setStage("Group Formation");
+            } else {
+                setStage("Group Debate");
+            }
             state.groupSynthesis[event.group_index] = event.group_answer || "";
+            state.groupSummaryMeta[event.group_index] = {
+                final_answer: event.final_answer,
+                confidence: event.confidence,
+                vote_counts: event.vote_counts || [],
+            };
             if (event.agents_token_usage) {
                 for (const [agentName, usage] of Object.entries(event.agents_token_usage)) {
                     state.agentTokens[`${event.group_index}_${agentName}`] = usage;
@@ -447,15 +607,23 @@ function handleEvent(event) {
                 updateAgentBreakdown();
             }
             renderGroupSynthesis(event.group_index);
-            setGroupStatus(event.group_index, "Debated");
-            log(`G${event.group_index} debate synthesis complete`, "log-success");
+            setGroupStatus(event.group_index, "Completed");
+            log(`G${event.group_index} final answer: ${event.final_answer || "ready"}`, "log-success");
             break;
 
         case "evaluation_completed": {
             setStage("Evaluation");
+            state.judgeMeta = {
+                group1_answer: event.group1_answer,
+                group2_answer: event.group2_answer,
+                final_answer: event.final_answer,
+                reason: event.reason,
+                selected_group: event.selected_group,
+                criteria: event.criteria,
+            };
             const roundData = { evaluations: event.evaluations || [], winnerIndex: null };
             state.rounds.set(event.round_number, roundData);
-            log(`Round ${event.round_number} evaluation complete`, "log-stage");
+            log("Judge evaluation complete", "log-stage");
             break;
         }
 
@@ -465,21 +633,27 @@ function handleEvent(event) {
             rd.winnerIndex = event.winner_index;
             state.rounds.set(event.round_number, rd);
             renderEvaluations(event.round_number, rd.evaluations, event.winner_index);
-            highlightWinner(event.winner_index);
-            log(`Round ${event.round_number}: Group ${event.winner_index} wins`, "log-success");
+            if (event.selected_group === "both") {
+                el.group1Panel.classList.remove("loser");
+                el.group2Panel.classList.remove("loser");
+                el.group1Panel.classList.add("winner");
+                el.group2Panel.classList.add("winner");
+            } else {
+                highlightWinner(event.winner_index);
+            }
+            log(`Judge selected: ${event.final_answer}`, "log-success");
             break;
         }
 
         case "leader_synthesis_completed":
-            setStage("Leader Synthesis");
-            log(`Leader synthesis R${event.round_number} complete`, "log-info");
+            log("Judge synthesis complete", "log-info");
             break;
 
         case "final_answer":
             setStage("Final Answer");
             el.finalAnswer.className = "final-answer has-answer";
-            el.finalAnswer.textContent = event.leader_answer || "No answer returned.";
-            log("Final answer generated", "log-success");
+            el.finalAnswer.innerHTML = `<strong>Answer:</strong> ${escapeHtml(event.leader_answer || "No answer returned.")} <span class="final-check-badge" title="Completed">✓</span>`;
+            log("Final output delivered", "log-success");
             break;
 
         case "complete":
@@ -501,7 +675,7 @@ function handleEvent(event) {
 
             if (event.result?.leader_answer) {
                 el.finalAnswer.className = "final-answer has-answer";
-                el.finalAnswer.textContent = event.result.leader_answer;
+                el.finalAnswer.innerHTML = `<strong>Answer:</strong> ${escapeHtml(event.result.leader_answer)} <span class="final-check-badge" title="Completed">✓</span>`;
             }
             if (event.result?.token_usage) updateTokens(event.result.token_usage);
 

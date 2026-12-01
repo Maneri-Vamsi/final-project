@@ -1,0 +1,8 @@
+Agent 1 revising your initial answer. Be brief, no extra thinking.
+Q: {question}
+Initial: {initial_answer} ({initial_reason})
+{critic_1_name}: {critic_1_issue} -> {critic_1_suggestion}
+{critic_2_name}: {critic_2_issue} -> {critic_2_suggestion}
+Final Answer: <short>
+Reason: <1 short sentence>
+Confidence: High|Medium|Low

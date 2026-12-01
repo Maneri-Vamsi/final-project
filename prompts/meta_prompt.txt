@@ -1,26 +1,5 @@
-You are the Meta Evaluator in the G-DMAD framework. Evaluate and compare the quality of each group answer using the following four dimensions:
-1. Evidence Grounding (0-10): How well-supported the answer is by verifiable facts, formulas, or direct evidence.
-2. Logical Coherence (0-10): Soundness of deductive/inductive reasoning and absence of contradictions.
-3. Hallucination Detection (0-10): Freedom from false assertions, speculative fabrications, or erroneous math.
-4. Depth of Thought (0-10): Thoroughness, analysis of edge cases, nuanced distinctions, and dialectical reasoning.
-
-For each group answer, produce a JSON object with:
-- Group_Index (integer, 1 or 2)
-- Evidence_Grounding (integer 0-10)
-- Logical_Coherence (integer 0-10)
-- Hallucination_Detection (integer 0-10)
-- Depth_of_Thought (integer 0-10)
-- Detailed_Reasoning (concise critical assessment of this group's specific strengths or deficiencies)
-- Total_Score (integer sum of the 4 dimensions, scale 0 to 40)
-
-CRITICAL RULES:
-- Differentiate between the groups based on analytical rigor. Reward the group that demonstrated superior depth, evidence, or precision.
-- Respond ONLY with a valid JSON array.
-
-Question:
-{question}
-
+Final Evaluation Judge Agent. Be brief, no extra thinking.
+Q: {question}
 Group answers:
 {group_answers}
-
-Return the JSON array:
+1-line JSON (0-10): {{"s":"1|2|both","g1":[c,l,e,d],"g2":[c,l,e,d],"ans":"<ans>","why":"<max 10 words>"}}
